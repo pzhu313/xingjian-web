@@ -105,7 +105,8 @@
         !/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(timeHHmm)) {
       throw new RangeError('请检查出生日期和时间');
     }
-    const parts = Object.fromEntries(lunar.formatToParts(dt).map(p => [p.type, p.value]));
+    const verified=globalThis.ZTime?.official(dt);
+    const parts = verified?{month:String(verified.month)+(verified.leap?'bis':''),day:verified.date,relatedYear:verified.year}:Object.fromEntries(lunar.formatToParts(dt).map(p => [p.type, p.value]));
     const month = parseInt(parts.month, 10) + Number(/bis|leap/i.test(parts.month));
     const day = Number(parts.day);
     const year = Number(parts.relatedYear);
@@ -136,6 +137,6 @@
       const text = intro + '，主题是「' + theme + '」。' + prompts[idx][angle];
       return {branch: branches[i], name: names[idx], stars, text};
     });
-    return { ju: juNames[ju], ming: branches[ming], shen: branches[shen], palaces };
+    return { year,month,day,hour,begin:ju, ju: juNames[ju], ming: branches[ming], shen: branches[shen], palaces };
   };
 })();

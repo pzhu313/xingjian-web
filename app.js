@@ -38,7 +38,7 @@ function toast(t){
  toastTimer=setTimeout(()=>$('#toast').className='',2900)
 }
 
-const pageBuild='2026.12.26.1'
+const pageBuild='2026.12.26.2'
 const prefixKey='xingjian-web-'
 let prefs={order:Cycle.list,notice:'',revision:0,theme:'ivory'}
 let editNotice='',checking=false
@@ -50,11 +50,25 @@ function validatePerson(b){
 function clearPerson(){
  try{localStorage.removeItem(prefixKey+'profile');sessionStorage.removeItem(prefixKey+'profile')}catch{}
 }
+function safeReports(v){
+ const reports={}
+ if(v.reports&&typeof v.reports==='object')for(const [y,r] of Object.entries(v.reports).slice(0,130)){
+  if(/^\d{4}$/.test(y)&&Array.isArray(r)&&r.length===11&&r.every(x=>typeof x==='string'&&x.length<=1200))reports[y]=r
+ }
+ return reports
+}
+function readExtras(v){
+ const reports=safeReports(v),jyotish=safeReports({reports:v.jyotish})
+ const synthesis=Object.fromEntries(Object.entries(v.synthesis||{}).slice(0,130).filter(([k,t])=>/^\d{4}$/.test(k)&&typeof t==='string'&&t.length<=900))
+ return {synthesis,jyotish,bazi:safeReports({reports:v.bazi}),western:safeReports({reports:v.western}),sex:v.sex==='M'?'M':'F',city:typeof v.city==='string'?v.city.slice(0,24):'',role:v.role==='quant'?'quant':'normal',reports}
+}
 function fillBirth(v){
  const f=$('#profileform')
  if(!f||!validatePerson(v))throw Error()
- for(const key of ['date','time','place','lon','lat']) f.elements[key].value=v[key]
- $('#importstatus').textContent='档案已读入。请核对资料后保存。'
+ const file={...v,...readExtras(v)}
+ for(const key of ['date','time','place','lon','lat','city','sex','role']) f.elements[key].value=file[key]
+ f.reportSource=file
+ $('#importstatus').textContent='档案已读入。'+(Object.keys(file.reports).length?'含 '+[file.reports,file.jyotish,file.bazi,file.western].reduce((n,r)=>n+Object.keys(r).length,0)+' 份个人专批。':'')+'请核对资料后保存。'
 }
 document.addEventListener('change',async e=>{
  if(e.target.id!=='birthfile')return
@@ -68,7 +82,7 @@ document.addEventListener('change',async e=>{
  }catch{if($('#importstatus'))$('#importstatus').textContent='未找到有效档案，请选择星笺个人版 HTML 或档案 JSON。'}
 })
 function enterDemo(){
- birth={date:'2000-01-01',time:'12:00',lon:120,lat:30,place:'示例地点'}
+ birth={date:'2000-01-01',time:'12:00',lon:120,lat:30,place:'示例地点',sex:'F',role:'normal',city:''}
  cache.clear();preview=true;journal=[];modal.close();render(true)
 }
 function startView(){
@@ -107,16 +121,16 @@ async function syncConfig(manual=false){
 function get(k,d){try{return JSON.parse((k==='profile'?sessionStorage.getItem(prefixKey+k):null)??localStorage.getItem(prefixKey+k))??d}catch{return d}}
 function set(k,d){try{localStorage.setItem(prefixKey+k,JSON.stringify(d));return true}catch{toast('无法写入此浏览器，请检查存储权限。');return false}}
 let birth=get('profile',globalThis.preset),journal=birth?get('journal',[]):[], natal
-if(!validatePerson(birth))birth=null
+if(!validatePerson(birth))birth=null;else Object.assign(birth,readExtras(birth))
 if(!Array.isArray(journal))journal=[]
 let today=now(),anchor=today,kind='day',selection=0,reading,currentOracle,active,editing=null,question='',pendingNote
 const cache=new Map()
 const at=d=>{if(!cache.has(d))cache.set(d,Sky.calc(d,'12:00',birth.lon,birth.lat));return cache.get(d)}
 const families=['东玄','西玄','其他文明'], halls=['太清殿','莲华窟','北斗台','阿波罗神殿','月神殿','雅典娜神殿','莲华圣坛','日轮神殿','符文长厅']
 const tool={
- ziwei:[0,'紫微命盘','ZWDS','十二宫与十四主星'],bazi:[0,'四柱八字','FOUR PILLARS','从日主看五行的分布'],lot:[1,'行旅灵签','THE PILGRIMAGE','抽一支签，带着一个问题出发'],yi:[2,'易经起卦','I CHING','三枚铜钱，六次成卦'],
- west:[3,'西洋星盘','NATAL CHART','太阳、月亮与上升星座'],tarot:[4,'三张塔罗','TAROT','从现状、阻力到下一步'],moon:[4,'月相仪','LUNAR PHASE','看今天的月亮走到哪里'],card:[5,'单张神谕卡','ONE CARD','带走一句提醒'],
- india:[6,'印度星盘','JYOTISHA','本命盘、九分盘与事业分盘'],lodges:[6,'二十七月宿','NAKSHATRA','寻找本命月亮所在的月宿'],egypt:[7,'太阳神谕','SOLAR ORACLE','从古埃及意象中寻找提示'],rune:[8,'三枚符文','RUNES','抽取三枚北欧符文']
+ ziwei:[0,'紫微命盘','ZWDS','十二宫详解 · 大限小限 · 流年流月'],bazi:[0,'四柱八字','FOUR PILLARS','十神藏干 · 大运 · 流年节月'],lot:[1,'行旅灵签','THE PILGRIMAGE','抽一支签，带着一个问题出发'],yi:[2,'易经起卦','I CHING','三枚铜钱，六次成卦'],
+ west:[3,'西洋星盘','NATAL CHART','十星四轴 · 相位 · 行运次限'],tarot:[4,'三张塔罗','TAROT','从现状、阻力到下一步'],moon:[4,'月相仪','LUNAR PHASE','看今天的月亮走到哪里'],card:[5,'单张神谕卡','ONE CARD','带走一句提醒'],
+ india:[6,'印度星盘','JYOTISHA','三分盘 · 九曜 · 大运分运与行运'],lodges:[6,'二十七月宿','NAKSHATRA','寻找本命月亮所在的月宿'],egypt:[7,'太阳神谕','SOLAR ORACLE','从古埃及意象中寻找提示'],rune:[8,'三枚符文','RUNES','抽取三枚北欧符文']
 }
 const groups=[['ziwei','bazi','lot','yi'],['west','tarot','moon','card'],['india','lodges','egypt','rune']]
 const artworkKeys=['east','westhall','world']
@@ -154,6 +168,7 @@ function home(){
  <div class="row">${button('details','阅读完整解读','primary')}${button('note',icon('pen')+'写手记','sub')}</div>
  <div class="meta">${icon(kind==='day'?'moon':'calendar',19)}${meta}</div></div>
  </section>
+ <div class="readlink">${jump("ziwei","紫微斗数")}${jump("india","印度星盘")}${jump("west","西方星盘")}${jump("bazi","生辰八字")}<button data-do="compare">四盘对读 ↗</button></div>
  ${portals()}
  <section id="insight">
  <div class="splithead">${section('INSIGHT',t+'详解')}<div class="good"><span><b>宜</b>${r.good}</span><span><b>缓</b>${r.avoid}</span></div></div>
@@ -183,15 +198,7 @@ function catalogue(page){
 }
 
 function archiveEnabled(){return JSON.stringify(birth)===JSON.stringify(globalThis.preset)&&!!globalThis.preset}
-function ziweiPage(){
- const z=ziwei(birth.date,birth.time), ps=z.palaces
- const n=selection===0?ps.findIndex(a=>a.name==='命宫'):selection-1, p=ps[n]
- const grid=[15,14,13,9,5,1,2,3,4,8,12,16]
- return `<div class="zbox"><div class="zgrid">
- ${ps.map((a,i)=>`<button class="${i===n?'on':[(n+4)%12,(n+8)%12,(n+6)%12].includes(i)?'related':''}" data-select="${i+1}" style="grid-area:${Math.ceil(grid[i]/4)}/${(grid[i]-1)%4+1}"><small>${a.branch} · ${a.name}</small><b>${a.stars.join(' ')||'空宫'}</b></button>`).join('')}
- <div class="zheart"><img src="star.svg" width="54" alt=""><h3>${z.ju}</h3><small>命在${z.ming}　身在${z.shen}</small></div></div>
- <div><div class="caps">紫微斗数</div><h2>${p.name}</h2><h3>${p.stars.join(' · ')||'借对宫主星'}</h3><p>${p.text}</p><h4>三方四正</h4>${[4,8,6].map(j=>`<p>${j===6?'对宫':'三合'}　${ps[(n+j)%12].name} · ${ps[(n+j)%12].stars.join('、')||'空宫'}</p>`).join('')}<small>选任一宫查看对应主星。这里展示本命十四主星，不含辅星、四化与大限。</small></div></div>`
-}
+function ziweiPage(){return ZDesk.render(birth,today)}
 function oraclePage(p){
  const info=tool[p]
  if(!currentOracle)return `<section class="ask"><div>${pic(info[0])}</div><form id="draw">
@@ -209,7 +216,7 @@ function toolPage(p){
  if(['yi','lot','egypt','rune','card','tarot'].includes(p))return prefix+oraclePage(p)
  const titleBar=`<div class="charthead">${section(eng,title)}${etch(index)}</div>`
  const data=p==='moon'?at(today):natal
- return prefix+titleBar+(p==='ziwei'?ziweiPage():Charts.render(p,data,selection))+`<div class="row endnav">${jump('charts','我的命盘')}${button('about','排盘说明')}</div>`
+ return prefix+titleBar+(p==='ziwei'?ziweiPage():p==='india'?JDesk.render(birth,today):p==='west'?WDesk.render(birth,today):p==='bazi'?BDesk.render(birth,today):Charts.render(p,data,selection))+`<div class="row endnav">${jump('charts','我的命盘')}${button('about','排盘说明')}</div>`
 }
 function notes(){
  return `<div class="pageTitle">${section('JOURNAL','我的手记')}<div class="row">${journal.length?button('download','导出手记','sub'):''}${button('write',icon('pen')+'写手记','primary')}</div></div>
@@ -219,13 +226,14 @@ function notes(){
 function render(reset=false){
  const page=location.hash.slice(1)
  active=Object.hasOwn(tool,page)||['home','halls',...artworkKeys,'charts','journal'].includes(page)?page:'home'
+ if(page==='compare'){active='india';if(reset){JDesk.act('date:'+anchor);JDesk.act('tab:both')}}
  head(active)
  document.body.dataset.area=tool[active]?Math.floor(tool[active][0]/3):artworkKeys.indexOf(active)
  noticeBar()
  if(!birth){view.innerHTML=startView();return}
  natal=Sky.calc(birth.date,birth.time,birth.lon,birth.lat)
  view.innerHTML=active==='home'?home():active==='journal'?notes():tool[active]?toolPage(active):catalogue(active)
- if(reset)scrollTo(0,0)
+ if(reset){if(page==='compare')ZDesk.follow('jtabs');else scrollTo(0,0)}
 }
 function openDialog(title,body){
  modal.innerHTML=`<div class="dialogHead"><h2>${title}</h2><button class="close" aria-label="关闭" data-do="close">${icon('cross',26)}</button></div>${body}`
@@ -237,15 +245,20 @@ function profile(){
  <label>出生地点<input name="place" required maxlength="55" placeholder="市或县" value="${esc(v.place)}"></label>
  <div class="twin"><label>经度（东经为正）<input name="lon" type="number" required step="any" min="-180" max="180" value="${esc(v.lon)}"></label><label>纬度（北纬为正）<input name="lat" type="number" step="any" min="-89" max="89" required value="${esc(v.lat)}"></label></div>
  <p>地名仅作标记，修改出生地点时请同时更新经纬度。按东八区民用时间排盘，未校正真太阳时。</p>
+ <div class="twin"><label>紫微与八字排盘<select name="sex"><option value="F">女命</option><option value="M" ${v.sex==='M'?'selected':''}>男命</option></select></label><label>常驻城市<input name="city" maxlength="24" placeholder="选填" value="${esc(v.city)}"></label></div>
+ <label>职业视角<select name="role"><option value="normal">通用</option><option value="quant" ${v.role==='quant'?'selected':''}>量化研究</option></select></label>
+ <small>常驻地只用于解读。更改出生资料、排盘选项、城市或职业，将解除已导入个人专题的关联。</small>
  <label class="remember"><input type="checkbox" name="keep" ${get('remember',false)?'checked':''}>在这台设备记住出生资料</label><small>默认只在当前标签页使用。手记单独保存在本浏览器。</small>
  <div class="row"><button class="primary" type="submit">保存档案</button><button type="button" data-do="forget">退出档案</button></div></form>`)
 }
 function saveProfile(v){
+ const src=$('#profileform').reportSource||birth
+ const matches=src&&['date','time','lon','lat','place','city','role','sex'].every(k=>src[k]===v[k]);const extra=readExtras(matches?src:{});for(const key of ['reports','jyotish','bazi','western','synthesis'])v[key]=extra[key]
  if(!validatePerson(v)){toast('请检查出生日期、时间、地点和经纬度。');return}
  const keep=$('#profileform')?.elements.keep?.checked
  clearPerson()
  if(preview||!birth){const previous=get('journal',[]);journal=Array.isArray(previous)?previous:[]}
- preview=false;birth=v;cache.clear();selection=0;currentOracle=null;modal.close();render(true)
+ ZDesk.reset();JDesk.reset();globalThis.WDesk?.reset();globalThis.BDesk?.reset();preview=false;birth=v;cache.clear();selection=0;currentOracle=null;modal.close();render(true)
  try{(keep?localStorage:sessionStorage).setItem(prefixKey+'profile',JSON.stringify(v));set('remember',!!keep);toast('已按当前资料排盘')}catch{toast('仅在本次打开时生效')}
 }
 function editor(note={},index=null){
@@ -273,8 +286,13 @@ document.addEventListener('click',ev=>{
  const el=ev.target.closest('button,a');if(!el)return
  const {do:key,period,select}=el.dataset
  if(!birth&&el.matches('a')&&el.hash!=='#home'){ev.preventDefault();profile();return}
+ if(el.matches('a')&&el.hash==='#india'){JDesk.act('tab:chart')}
  if(el.matches('a')&&el.hash===location.hash){ev.preventDefault();route();return}
  if(period){go(first(kind,anchor)===first(kind,today)?today:anchor,period);return}
+ if(el.dataset.w&&active==='west'&&birth){const dest=WDesk.act(el.dataset.w);render();if(dest)ZDesk.follow(dest);return}
+ if(el.dataset.b&&active==='bazi'&&birth){const dest=BDesk.act(el.dataset.b);render();if(dest)ZDesk.follow(dest);return}
+ if(el.dataset.j&&active==='india'&&birth){const dest=JDesk.act(el.dataset.j);render();ZDesk.follow(dest);return}
+ if(el.dataset.z&&active==='ziwei'&&birth){const dest=ZDesk.act(el.dataset.z);render();ZDesk.follow(dest);return}
  if(select!=null){selection=Number(select);render();return}
  if(!key)return
  const id=Number(key.split('-')[1])
@@ -290,8 +308,9 @@ document.addEventListener('click',ev=>{
  case 'resetdate':go(today,key==='resetdate'&&modal.open?'day':kind);break
  case 'profile':profile();break
  case 'demo':enterDemo();break
+ case 'compare':location.hash='compare';break
  case 'refresh':syncConfig(true);break
- case 'forget':clearPerson();set('remember',false);preview=false;birth=null;journal=[];natal=null;question='';pendingNote=null;currentOracle=null;reading=null;cache.clear();modal.close();modal.replaceChildren();location.hash='home';render(true);break
+ case 'forget':ZDesk.reset();JDesk.reset();globalThis.WDesk?.reset();globalThis.BDesk?.reset();clearPerson();set('remember',false);preview=false;birth=null;journal=[];natal=null;question='';pendingNote=null;currentOracle=null;reading=null;cache.clear();modal.close();modal.replaceChildren();location.hash='home';render(true);break
  case 'details':$('#insight').scrollIntoView();break
  case 'note':editor(pendingNote);break
  case 'write':editor();break
@@ -300,12 +319,12 @@ document.addEventListener('click',ev=>{
  case 'ask':openDialog('写下问题',`<form id="choose"><textarea maxlength="260" rows="4" placeholder="最近，有什么事让你犹豫？">${esc(question)}</textarea><p>选择一种方式</p><div class="row">${['yi','tarot','lot','rune'].map(p=>`<button type="submit" value="${p}">${tool[p][1]}</button>`).join('')}</div></form>`);break
  case 'download':{
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([journal.map(v=>[v.date,v.title,v.context,v.prompt,v.body].join('\n\n')).join('\n\n────────\n\n')],{type:'text/plain;charset=utf-8'}));a.download='星笺手记-'+today+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);break}
- case 'about':openDialog('解读与隐私',`<div class="about"><h4>星历如何变化</h4><p>日、周、月、季、年按北京时间零点切换。周一为一周之始。跨期时，正在看的当前页会随之更新，手动翻阅旧文时保留所选日期。</p><h4>解读怎样写成</h4><p>感情解读从单身视角出发，婚姻与子女侧重未来选择。提要选取周期内代表日的正午行运、四柱日主与流干、印度月宿九分。九个板块分时段对照本命点与行星，按角距、主题与周期权重选择观察点，搭配预写的情境和建议。不同日期可能遇到相同主题或措辞。</p><p>这是传统符号的文化解读，供娱乐与反思。关系、婚育、工作和财务的实际选择应根据现实情况判断。</p><h4>排盘方法</h4><p>采用近似地心黄经、整宫制及近似 Lahiri 岁差。四柱按节令、立春换年，民用时零点换日。紫微以农历新年换年，闰月按下月计。坐标和天体位置误差可能影响交界处的结果。</p><h4>个人资料</h4><p>网页不上传档案、提问或手记。浏览器会读取站点公开设置，同一域名下的其他网页可能共享浏览器存储。请只在自己的设备上保存资料。退出档案会清除出生资料，手记仍会保留，请在手记页另行管理。</p></div>`);break
+ case 'about':openDialog('解读与隐私',`<div class="about"><h4>星历如何变化</h4><p>日、周、月、季、年按北京时间零点切换。周一为一周之始。跨期时，正在看的当前页会随之更新，手动翻阅旧文时保留所选日期。</p><h4>解读怎样写成</h4><p>感情解读从单身视角出发，婚姻与子女侧重未来选择。提要选取周期内代表日的正午行运、四柱日主与流干、印度月宿九分。九个板块分时段对照本命点与行星，按角距、主题与周期权重选择观察点，搭配预写的情境和建议。不同日期可能遇到相同主题或措辞。</p><p>这是传统符号的文化解读，供娱乐与反思。关系、婚育、工作和财务的实际选择应根据现实情况判断。</p><h4>排盘方法</h4><p>采用近似地心黄经、整宫制及近似 Lahiri 岁差。四柱按节令、立春换年，民用时零点换日。紫微以农历新年换岁，闰月出生按下月起命身，流月的闰月沿用原月宫位。紫微页可查所用的起限与四化规则。坐标和天体位置误差可能影响交界处的结果。</p><h4>个人资料</h4><p>网页不上传档案、提问或手记。浏览器会读取站点公开设置，同一域名下的其他网页可能共享浏览器存储。请只在自己的设备上保存资料。退出档案会清除出生资料，手记仍会保留，请在手记页另行管理。</p></div>`);break
  }
 })
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f))
- if(f.id==='profileform')saveProfile({date:v.date,time:v.time,place:v.place.trim(),lon:Number(v.lon),lat:Number(v.lat)})
+ if(f.id==='profileform')saveProfile({date:v.date,time:v.time,place:v.place.trim(),lon:Number(v.lon),lat:Number(v.lat),role:v.role,sex:v.sex,city:v.city.trim()})
  if(f.id==='jump')go(v.date,e.submitter?.value||kind)
  if(f.id==='entry'){
  const n={...f.note,date:f.note.date||today,title:v.title.trim()||'无题',body:v.body.trim()}
@@ -320,11 +339,17 @@ document.addEventListener('submit',e=>{
  render(true)
  }
 })
+document.addEventListener('change',e=>{
+ if(['wpick','bpick'].includes(e.target.id)&&birth&&e.target.value&&e.target.validity.valid){
+ const ctrl=e.target.id==='wpick'?WDesk:BDesk;ctrl.act('date:'+e.target.value);render();$('#'+e.target.id)?.focus({preventScroll:true})}
+ if(e.target.id==='jpick'&&active==='india'&&birth&&e.target.value&&e.target.validity.valid){JDesk.act('date:'+e.target.value);render();$('#jpick')?.focus({preventScroll:true})}
+ if(e.target.id==='zpick'&&active==='ziwei'&&birth){ZDesk.act('year:'+e.target.value);render();$('#zpick')?.focus({preventScroll:true})}
+})
 function tick(){
  const d=now();if(d===today||modal.open)return
  const follow=first(kind,today)===first(kind,anchor);today=d
  if(follow)anchor=d
- if(birth&&((active==='home'&&follow)||active==='moon'))render()
+ if(birth&&((active==='home'&&follow)||active==='moon'||active==='ziwei'||['india','bazi','west'].includes(active)))render()
 }
 function clock(){
  tick();clearTimeout(clock.t)

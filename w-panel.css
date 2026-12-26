@@ -1,0 +1,30 @@
+/* 西洋星盘 · 藏青与黄铜 */
+.wp.zp{--red:#294e73;--also:#e7edf2;--brown:#263c57;--stroke:1px solid #39567a35;--gold:#886331}
+.wp svg{display:block;margin:auto}
+.wp .zp-body aside,.wp .zp-inset{background:linear-gradient(160deg,#e5eaf1,#f3f3ef);border-color:#a2b0bc}
+.wp .zp-inset{border-left-color:var(--red)}
+.wp .zp-tabs button{font-size:1.02rem}
+.wp .zp-pills button[aria-pressed=false]{color:#324d6b;background:#fafbf9}
+.wp .zp-pills button:hover,.wp .wp-map button:hover{border-color:#986d39}
+.wp .zp-side,.wp .zp-top>div,.wp .zp-body>div,.wp aside,.wp .zp-control>div{min-width:0}
+.wp .zp-control input{background:#fcfcf8;min-width:0;max-width:100%;color:#294e73;border:var(--stroke);padding:6px 8px;border-radius:0;font:1rem var(--serif)}
+.wp .zp-rows>button{grid-template-columns:1fr 1.5fr 10px}
+.wp #wread{scroll-margin-top:78px}
+.wp-map,.wp-hits,.wp-private{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:22px 0}
+.wp-map button{background:#fbfbf8;color:#294e73;border:var(--stroke);padding:12px 10px;line-height:1.6;text-align:left}
+.wp-map button b,.wp-map button small{display:block}
+.wp-map button b{font:1.08rem/1.6 var(--serif)}
+.wp-map button small{margin-top:4px;font-size:.85rem;color:#685e4d}
+.wp-map button[aria-pressed=true]{background:#294e73;color:white}
+.wp-map button[aria-pressed=true] small{color:#f1dcb9}
+.wp-hits,.wp-private{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 40px}
+.wp-hits article,.wp-private .zp-para{border-top:var(--stroke);padding:17px 0 0;margin:0}
+.wp-hits article h4{font-size:1.15rem;line-height:1.7;margin:3px 0 9px}
+.wp-hits article h4 span{color:var(--gold);font-size:.92rem}
+.wp-hits article p{line-height:1.96}
+.wp-hits .zp-actions{font-size:.9rem;margin:6px 0 0}
+.wp-private .zp-para:first-child,.wp-private .zp-para:last-child{grid-column:1/-1}
+.wp-private p{white-space:pre-line}
+@media(max-width:980px){.wp .zp-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.wp .zp-tabs button{min-width:0;padding:10px 0}.wp #wread{scroll-margin-top:110px}.wp-map{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.wp-map{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.wp-map button{padding:9px 7px}.wp-map button b{font-size:.99rem}.wp-map button small{font-size:.79rem}.wp-hits,.wp-private{grid-template-columns:minmax(0,1fr)}.wp .zp-tabs button{font-size:clamp(.77rem,3.55vw,.97rem)}.wp .zp-pills button{padding:7px;min-width:max-content}.wp .zp-control>div{justify-content:center}.wp .zp-rows b{font-size:1rem}.wp .zp-rows>button{font-size:.88rem}.wp .zp-tabs{top:0}.wp #wread{scroll-margin-top:94px}}
+@media print{.wp-map,.wp .zp-rows,.wp-hits .zp-actions{display:none}.wp-hits,.wp-private{display:block}.wp-hits article,.wp-private .zp-para{break-inside:avoid}.wp svg{max-width:400px!important}}
