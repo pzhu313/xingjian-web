@@ -1,0 +1,106 @@
+/* 星笺 · 叠盘、日历与宫干飞化 */
+#zmap,#zcalendar,#zsearch,#zdayread,#zperiod,#ztrace{scroll-margin-top:80px}
+.zd-switch,.zd-filter{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:center;gap:2px;padding:3px;background:#ece2ce85;text-align:center;margin:0 0 20px;border-block:var(--stroke);font-family:var(--serif)}
+.zd-switch span{color:var(--brown);font-size:.86em;text-align:right;padding-right:12px;border-inline-end:var(--stroke)}
+.zd-switch button,.zd-filter button{padding:8px 2px;font-size:1.01rem}
+.zd-switch button[aria-pressed=true],.zd-filter button[aria-pressed=true]{color:var(--red);background:var(--paper2);box-shadow:0 1px 4px #7b50251a;font-weight:600}
+.zd-tabs button{font-size:1.03rem;padding:16px 5px}
+.zd-pals{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.zd-pals button{padding:8px 3px}
+.zd-roles{margin:18px 0 12px;border-block:var(--stroke)}
+.zd-roles>div{display:grid;align-items:center;grid-template-columns:1fr 1.4fr 1.8fr;justify-items:stretch;text-align:center}
+.zd-roles>div:first-child{padding-block:7px}
+.zd-roles button{padding:8px 1px;font-size:.96rem;border-top:var(--stroke)}
+.zd-roles button[aria-pressed=true]{background:#ede1cb;color:var(--red)}
+.zd-relations,.zd-times{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:22px}
+.zd-relations button{display:block}
+.zd-relations p{margin-top:8px;font-size:.96rem;line-height:1.85}
+.zd-touches{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.zd-touches span{font-size:.91rem}
+.zd-touches b,.zd-fly b,.zd-path b,.zd-origins b,.zd-four b{display:inline-block;font:500 .94rem/1.6 var(--serif);padding:3px 9px;white-space:nowrap}
+.zd-calendar{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:32px}
+.zd-calendar aside .zd-pals{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.zd-filter{grid-template-columns:1.85fr repeat(4,1fr);margin:8px 0 14px;gap:0}
+.zd-filter button{font-size:.9rem}
+.zd-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0 0 10px;text-align:center;align-items:stretch}
+.zd-cal button,.zd-fly button{border:var(--stroke);background:var(--paper2);padding:10px 2px;position:relative;min-width:0}
+.zd-cal button b,.zd-fly button span,.zd-cal button span{display:block;font:1.12rem/1.4 var(--serif)}
+.zd-cal button span{font-size:.9rem;color:var(--red);margin-top:4px}
+.zd-cal button.zd-hit:after{content:'';position:absolute;top:5px;right:5px;background:#b1873e;width:6px;height:6px;border-radius:50%}
+.zd-cal button[aria-pressed=true],.zd-matrix button[aria-pressed=true]{background:var(--red);color:var(--paper2)}
+.zd-cal button[aria-pressed=true] :is(small,span),.zd-matrix button[aria-pressed=true] small{color:#ffe8c6}
+.zd-cal button.zd-hit[aria-pressed=true]:after{background:#ffe0a8}
+.zd-cal button:hover,.zd-fly button:hover,.zd-fly button[aria-pressed=true],.zd-matrix button:hover{box-shadow:inset 0 0 0 1px var(--red)}
+.zd-hours{margin-top:0}
+.zd-times{gap:30px}
+.zd-times section{border-block:var(--stroke);padding:16px 0}
+.zd-times p{font-size:.96rem;line-height:1.85}
+.zd-four{margin-top:15px}
+.zd-four>div{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:12px;align-items:center;text-align:left;padding:8px 0;border-top:var(--stroke)}
+.zd-four button{color:var(--red)}
+.zd-fly{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.zd-fly button span{margin:7px auto 2px}
+.zd-fly button[aria-pressed=true]{background:#f5ead5;border-color:var(--red)}
+.zd-path{padding:0;margin:16px 0}
+.zd-path li{display:grid;align-items:center;grid-template-columns:1fr 1.5fr 1fr;border-bottom:var(--stroke);padding-block:8px;text-align:center}
+.zd-path button{font:1.15rem/1.7 var(--serif);color:var(--red)}
+.zd-path small,.zd-cal small,.zd-matrix small,.zd-fly small,.zd-four small{display:block}
+.zd-path button:hover{background:var(--also)}
+.zd-origins button{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.zd-matrix{table-layout:fixed;border-collapse:collapse;width:100%;margin:20px auto 28px;font-size:.95rem}
+.zd-matrix th,.zd-matrix td{border:var(--stroke);text-align:center;font-weight:500;padding:0}
+.zd-matrix thead th{padding:8px 1px}
+.zd-matrix tbody th{background:#ece2ce85;color:var(--brown)}
+.zd-matrix button{padding:8px 2px;width:100%}
+@media(max-width:1050px){
+ .zd-tabs button{font-size:.93rem}
+ .zd-calendar{grid-template-columns:1.5fr 1fr;gap:20px}
+ .zd-calendar aside{padding:15px}
+ .zd-four{font-size:.9rem}
+ .zd-filter{padding-inline:0}
+}
+@media(max-width:870px){
+ .zd-calendar,.zd-times{grid-template-columns:minmax(0,1fr)}
+ .zd-compare,.zd-calendar{gap:20px}
+ .zd-calendar aside .zd-pals{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .zd-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .zd-tabs:has(button:nth-child(9)){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .zd-tabs button{padding:10px 2px}
+ #zmap,#zcalendar,#zsearch,#zdayread,#zperiod,#ztrace,.zp:has(.zd-tabs) :is(#zreading,#zmonth){scroll-margin-top:128px}
+}
+@media(max-width:610px){
+ .zp-top:has(.zp-grid [data-z]){grid-template-columns:minmax(0,1fr)}
+ .zp-grid:has([data-z]){width:100%;min-width:0;min-height:375px}
+ .zp-grid:has([data-z]) .zp-center span{text-align:center;font-size:.8rem}
+ .zd-tabs button{font-size:clamp(.8rem,3.67vw,.95rem);min-width:auto}
+ .zd-switch{grid-template-columns:repeat(7,1fr);gap:0}
+ .zd-switch span{display:none}
+ .zd-switch button,.zd-filter button{font-size:.88rem}
+ .zd-switch button:first-child{border-right:var(--stroke)}
+ .zd-pals,.zd-calendar aside .zd-pals{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .zd-pals button{padding:7px 1px}
+ .zd-roles button{font-size:.87rem}
+ .zd-relations{grid-template-columns:1fr;gap:0}
+ .zd-cal{gap:2px}
+ .zd-cal button{padding:10px 0 6px;line-height:1.42}
+ .zd-cal button b,.zd-cal button span{font-size:.84rem}
+ .zd-cal small{font-size:.72rem;line-height:1.55}
+ .zd-cal button.zd-hit:after{top:3px;right:3px;width:5px;height:5px}
+ .zd-hours{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .zd-hours button{font-size:.81rem;padding:8px 0}
+ .zd-hours small{font-size:.7rem}
+ .zd-times{gap:4px}
+ .zd-four>div{gap:6px}
+ .zd-fly{gap:4px}
+ .zd-fly b{padding:3px 2px;font-size:.79rem}
+ .zd-fly button span{font-size:.97rem}
+ .zd-fly small{font-size:.74rem}
+ .zd-matrix,.zd-matrix small{font-size:.79rem}
+ .zd-path button{font-size:1rem}
+}
+@media print{
+ .zd-switch,.zd-filter{display:none}
+ .zd-calendar,.zd-compare{display:block}
+ .zd-cal,.zd-fly,.zd-path,.zd-roles,.zd-hours,.zd-times section,.zd-matrix tr{break-inside:avoid}
+ .zd-hours{display:grid;grid-template-columns:repeat(4,1fr)}
+}

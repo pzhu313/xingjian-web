@@ -59,6 +59,42 @@ const table=[
 '武曲 贪狼 天梁 文曲','太阳 武曲 太阴 天同','巨门 太阳 文曲 文昌','天梁 紫微 左辅 武曲','破军 巨门 太阴 贪狼'
 ].map(s=>s.split(' '))
 const si='禄权科忌', gz=y=>stems[mod(y-4,10)]+branches[mod(y-4)]
+// Civil dates are represented by UTC date fields throughout the chart. The
+// day pillar uses the same midnight boundary as Sky.fourPillars (JDN + 49).
+const cnDays='初一 初二 初三 初四 初五 初六 初七 初八 初九 初十 十一 十二 十三 十四 十五 十六 十七 十八 十九 二十 廿一 廿二 廿三 廿四 廿五 廿六 廿七 廿八 廿九 三十'.split(' ')
+const addDays=(iso,n)=>stamp(Date.parse(iso)+n*day)
+function daily(month,iso){
+ if(iso<month.start||iso>month.end)return null
+ const serial=Date.parse(iso)/day,offset=serial-Date.parse(month.start)/day
+ if(!Number.isInteger(offset)||stamp(serial*day)!==iso)return null
+ const pillar=serial+2440588+49
+ return {iso,name:cnDays[offset],num:offset+1,i:mod(month.i+offset),
+   gan:mod(pillar,10),gz:stems[mod(pillar,10)]+branches[mod(pillar)]}
+}
+function hourly(date,index){
+ if(!Number.isInteger(index)||index<0||index>11)return null
+ const gan=mod(date.gan*2+index,10)
+ const hour=n=>String(n).padStart(2,'0')
+ const span=index?hour(2*index-1)+'–'+hour(2*index+1)+' 时':'00–01、23–24 时'
+ return {i:mod(date.i+index),index,gan,gz:stems[gan]+branches[index],span}
+}
+function flying(z){
+ const edges=z.ps.map(p=>z.hua(p.stem).map(h=>({...h,from:p.i})))
+ const all=edges.flat(),incoming=z.ps.map(p=>all.filter(e=>e.i===p.i))
+ // Following one transformation on a finite chart must return to a
+ // previously visited palace. Include the closing edge once, even on a loop.
+ function path(from,j){
+  const visited=new Set(),steps=[]
+  while(!visited.has(from)){
+   visited.add(from)
+   const edge=edges[from][j]
+   steps.push(edge)
+   from=edge.i
+  }
+  return steps
+ }
+ return {edges,incoming,path,self:all.filter(e=>e.from===e.i)}
+}
 function chart(birth){
  const z=ziwei(birth.date,birth.time)
  const m=branches.indexOf(z.ming),s=branches.indexOf(z.shen),by=z.year,g=mod(by-4,10),b=mod(by-4)
@@ -89,5 +125,5 @@ function chart(birth){
  }
  return {...z,ps,by,m,s,g,b,dir,step,first,female,yang,pos,life,decades,maxYear,annual,hua}
 }
-globalThis.ZTime={chart,gz,mod,branches,stems,lunar,monthList,newYear,stamp,cnMonths,official}
+globalThis.ZTime={chart,gz,mod,branches,stems,lunar,monthList,newYear,stamp,cnMonths,official,daily,hourly,addDays,flying}
 })()

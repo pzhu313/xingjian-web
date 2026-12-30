@@ -38,16 +38,37 @@ const box=(h,s)=>`<div class="zp-inset"><h4>${h}</h4><p>${s}</p></div>`
 const fmt=d=>d.replaceAll('-','.'),short=d=>d.slice(5).replace('-','.')
 const activeAt=(d,list)=>list.findIndex(v=>d>=v.start&&d<=v.end)
 const near=(a,b)=>a===b?'同宫':mod(a-b)===6?'对照':[4,8].includes(mod(a-b))?'三合':''
-function reset(){st={yr:0,tab:'natal',pal:null,mo:-1,now:true}}
+function reset(){st={yr:0,tab:'natal',pal:null,mo:-1,now:true,date:'',layer:2,role:0,hour:6,origin:null,kind:0,target:null,filter:-1}}
 let st
 reset()
 function act(str){
  const [key,v,mode]=str.split(':'),num=Number(v)
+ if(key==='scroll')return v
+ if(key==='plain'){st.tab='natal';return 'zmap'}
  if(key==='tab')st.tab=v
- if(key==='pal'){st.pal=num;st.tab='natal'}
- if(key==='year'){st.yr=num;st.now=false;st.mo=-1;if(mode)st.tab=mode}
- if(key==='today'){st.now=true;st.mo=-1}
- if(key==='month'){st.mo=num;st.tab='month'}
+ if(key==='tab'&&v==='layers')return 'zmap'
+ if(['date','day','dmonth'].includes(key)&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&T.stamp(v)===v){
+  st.date=v;st.yr=T.lunar(v).year;st.now=false;st.mo=-1
+  if(key!=='date'){st.tab='day';return key==='dmonth'?'zcalendar':'zdayread'}
+  return 'ztop'
+ }
+ if(key==='layer'||key==='role'){
+  st.tab='layers'
+  if(key==='layer')st.layer=num
+  if(key==='role'||mode!==undefined)st.role=Number(mode??v)
+  return 'zmap'
+ }
+ if(key==='period'){st.hour=num;return 'zperiod'}
+ if(key==='filter'||key==='target'){st[key]=num;return 'zsearch'}
+ if(key==='route'){
+  st.tab='trace';st.origin=num
+  if(mode!==undefined)st.kind=Number(mode)
+  return 'ztrace'
+ }
+ if(key==='pal'){st.pal=num;st.origin=num;st.target=num;st.tab='natal'}
+ if(key==='year'){if(st.yr!==num)st.date="";st.yr=num;st.now=false;st.mo=-1;if(mode)st.tab=mode}
+ if(key==='today'){st.now=true;st.mo=-1;st.date=''}
+ if(key==='month'){st.mo=num;st.now=false;st.tab='month'}
  if(key==='all')return 'ztop'
  if(key==='year'&&!mode||key==='today')return 'ztop'
  return key==='month'?'zmonth':key==='pal'?'zreading':key==='tab'?'ztabs':'zreading'
@@ -62,7 +83,12 @@ function render(birth,today){
  const now=T.lunar(today).year,yr=st.yr=st.now?Math.max(z.by,Math.min(now,z.maxYear)):Math.max(z.by,Math.min(st.yr,z.maxYear))
  const y=z.annual(yr),D=y.major,a=y.age,M=y.minor,F=y.tai,d=y.d
  const n=st.pal??z.m,p=ps[n],months=y.months()
- const mo=st.mo>=0&&st.mo<months.length?st.mo:Math.max(0,activeAt(today,months)),month=months[mo]
+ const request=st.now?today:st.date
+ const chosen=request>y.end?y.end:request
+ const mo=st.mo>=0&&st.mo<months.length?st.mo:Math.max(0,activeAt(chosen,months)),month=months[mo]
+ st.date=chosen>=month.start&&chosen<=month.end?chosen:month.start
+ st.mo=-1
+ const day=T.daily(month,st.date)
  const reports=birth.reports||{},keys=Object.keys(reports).map(Number).filter(x=>x>=z.by&&x<=z.maxYear).sort((a,b)=>a-b)
  const r=keys.includes(yr)?reports[yr]:null
  const title=i=>ps[i].name
@@ -74,27 +100,30 @@ function render(birth,today){
  const allH=[['生年',z.life],['大限',D?.hua||[]],['流年',y.hua]]
  const showPos=i=>allH.flatMap(([name,list])=>list.filter(h=>h.i===i).map(h=>`<b class="zh${h.j}">${name} · ${h.star}化${h.h}</b>`)).join('')
  const allPeriods=[...Array(z.maxYear-z.by+1)].map((_,j)=>z.by+j)
- const tabs=[['natal','十二宫'],['major','大限十年'],['year','小限与流年'],['month','逐月推演'],['hua','四化飞入']]
+ const tabs=[['natal','十二宫'],['layers','六层叠盘'],['major','大限十年'],['year','小限与流年'],['month','逐月推演'],['day','流日流时'],['hua','四化飞入'],['trace','宫干飞化']]
  if(keys.length)tabs.push(['special','个人专批'])
  if(!tabs.some(([id])=>id===st.tab))st.tab='natal'
- const focus=st.tab==='major'?d:st.tab==='month'?month.i:st.tab==='year'?M:st.tab==='special'?F:n
+ const focus=st.tab==='major'?d:st.tab==='month'?month.i:st.tab==='day'?day.i:st.tab==='trace'?(st.origin??n):st.tab==='year'?M:st.tab==='special'?F:n
  const actual=focus??n
  const pitch=`${title(M)}小限，${title(F)}逢太岁。${lookup(M).brief}，是这一年值得多留心的事。`
  const tabSwitch=t=>btn('tab:'+t,tabs.find(x=>x[0]===t)[1]+' ↗')
  const bind=(i,text)=>i===null?'':`<span>${text} · ${title(i)}</span>`
  const grid=[15,14,13,9,5,1,2,3,4,8,12,16]
  const board=`<div class="zp-grid">${ps.map((o,i)=>{
- const mark=[d===i?'限':'',M===i?'小':'',F===i?'年':'',st.tab==='month'&&month.i===i?'月':''].join('')
+ const mark=[d===i?'限':'',M===i?'小':'',F===i?'年':'',['month','day'].includes(st.tab)&&month.i===i?'月':'',st.tab==='day'&&day.i===i?'日':''].join('')
  const hua=y.hua.filter(h=>h.i===i).map(h=>h.h).join('')
  return btn('pal:'+i,`<small>${gzPal(i)}${i===z.s?' · 身':''}</small><strong>${o.name}</strong><span>${o.stars.join(' ')||'空宫'}</span><em>${mark||(!hua?'　':'')}${hua?(mark?' · ':'')+hua:''}</em>`,i===actual,`class="${near(i,actual)?'is-link':''}" style="grid-area:${Math.ceil(grid[i]/4)}/${(grid[i]-1)%4+1}" aria-label="${o.name} ${o.stars.join(' ')||'空宫'} ${o.branch}"`)
  }).join('')}<div class="zp-center"><img src="star.svg" width="42" alt=""><h3>${z.ju}</h3><span>${gz(z.by)}年 · ${z.yang?'阳':'阴'}${z.female?'女':'男'}</span><small>命在${z.ming}　身在${z.shen}</small><small>虚岁 ${a} · ${gz(yr)}</small></div></div>`
+ const deep=ZDeep.view({z,y,st,day,month,months,mo,today,btn,tag,box,para,fmt,short,grid,gzPal,title,stars,lookup,near,pLink,themes,types,auxNotes})
+ const overlay=st.tab==='layers'
  const sideRow=(t,l,i,txt)=>btn('tab:'+t,`<span><small>${l}</small><b>${i===null?'起限前':title(i)}</b></span><span>${txt}<small>${i===null?'尚未入第一限':stars(i)}</small></span><i>↗</i>`,st.tab===t)
  const intro=`<div id="ztop" tabindex="-1" class="zp-control"><div>${btn('year:'+(yr-1),'‹',false,'aria-label="上一农历年" '+(yr<=z.by?'disabled':''))}<select id="zpick" aria-label="选择农历年">${allPeriods.map(k=>`<option value="${k}" ${yr===k?'selected':''}>${k} · ${gz(k)} · 虚岁 ${k-z.by+1}</option>`).join('')}</select>${btn('year:'+(yr+1),'›',false,'aria-label="下一农历年" '+(yr===z.maxYear?'disabled':''))}${btn('today','回到今年')}</div><small>${fmt(y.start)} — ${fmt(y.end)}　·　正月初一换岁</small></div>
- <div class="zp-top"><div>${board}<small class="zp-key">点宫位读详解　·　浅色为三方四正　·　限 / 小 / 年 为大限、小限、流年　·　禄权科忌为流年四化</small></div>
+ <div id="zmap" tabindex="-1">${deep.switches}</div>
+ ${overlay?deep.board():` <div class="zp-top"><div>${board}<small class="zp-key">点宫位读详解　·　浅色为三方四正　·　限 / 小 / 年 为大限、小限、流年，月 / 日 标出流月与流日　·　禄权科忌为流年四化</small></div>
  <div class="zp-side"><div class="caps">${tagLine||'紫微斗数'}　/　${yr===now?'当年':'选年'}推演</div><h3>${r?esc(r[0]):M===F?title(M)+' · 岁限同宫':title(M)+'与'+title(F)+'的交会'}</h3>
  <p>${r?esc(r[1]):pitch}</p><div class="zp-rows">${sideRow('major','大限',d,D?D.a+'–'+D.to+' 虚岁':'虚岁 1–'+(z.begin-1))}${sideRow('year','小限',M,'虚岁 '+a)}${sideRow('year','流年',F,y.gz+'年')}${sideRow('month','流月',month.i,month.name+' · '+short(month.start)+' 起')}</div>
- <div class="zp-actions">${r?tabSwitch('special'):tabSwitch('natal')}${btn('tab:hua','看四化 ↗')}<button data-do="profile">调整档案</button></div></div></div>`
- const navigation=`<div id="ztabs" tabindex="-1" class="zp-tabs">${tabs.map(([id,txt])=>btn('tab:'+id,txt,id===st.tab)).join('')}</div>`
+ <div class="zp-actions">${r?tabSwitch('special'):tabSwitch('natal')}${btn('tab:day','流日流时 ↗')}${btn('route:'+n,'宫干飞化 ↗')}<button data-do="profile">调整档案</button></div></div></div>`} `
+ const navigation=`<div id="ztabs" tabindex="-1" class="zp-tabs zd-tabs">${tabs.map(([id,txt])=>btn('tab:'+id,txt,id===st.tab)).join('')}</div>`
  const periodGrid=(list,mode)=>`<div class="zp-yeargrid">${list.map(k=>{const v=z.annual(k);return btn('year:'+k+':'+mode,`<b>${k} · ${v.gz}</b><small>虚岁 ${v.age} · ${title(v.minor)}</small>`,k===yr)}).join('')}</div>`
  const palaceBar=`<div class="zp-pills">${P.map((item,id)=>btn('pal:'+mod(z.m-id),item.name,mod(z.m-id)===n)).join('')}</div>`
  const transform=(list,label)=>`<div class="zp-sihua">${list.map(({star,j,h,i})=>`<section><b class="zh${j}">${star}化${h}</b>${pLink(i,title(i)+' ↗')}<p>${themes[ps[i].id][j]}。${tone[j]}</p><small>${label} · ${types[j]} · ${gzPal(i)}</small></section>`).join('')}</div>`
@@ -125,6 +154,7 @@ function render(birth,today){
  ${box(v.question,v.cue)}
  </article><aside><h4>本宫星曜</h4><p>${gzPal(n)}　·　${stars(n)}</p>
  <div class="zp-badges">${showPos(n)||'<small>无直接飞入的生年、大限或流年四化</small>'}</div>
+ <div class="zp-actions">${btn('route:'+n,'查本宫飞化 ↗')}${btn('layer:0:'+p.id,'追踪六层宫职 ↗')}</div>
  ${p.aux.length?p.aux.map(k=>para(k,auxNotes[k])).join(''):'<p>本盘所列的十六颗辅曜均未在本宫落座，可参考三方四正。</p>'}
  ${phases}
  <h4>所选年的叠宫</h4><p>${d===null?'尚未起大限':'大限'+P[mod(d-n)].name} · 流年${P[mod(F-n)].name}。同一地支上的本命角色不变，叠加的宫职随岁限轮转。</p>
@@ -200,12 +230,12 @@ function render(birth,today){
  ${box('和这一年怎么连起来',focuses||'流月与大限、小限及流年命宫均未同宫、对照或三合。可以先看本月自己的议题。'+v.question)}
  ${prof&&a>=20&&a<=65?para(career(i).title,career(i).personal+career(i).signal):''}
  </article><aside><h4>从哪一天算起</h4><p>本年正月斗君在${branches[y.dou]}。${month.leap?'这一月沿用前一个月的宫位与月干，重点是回看上月留下的事。':'从正月起，每个农历月顺推一宫。'}公历日期按北京时间换日。</p>
- <div class="zp-badges">${showPos(i)}</div><div class="zp-actions">${pLink(i,'查看'+title(i)+' ↗')}${tabSwitch('year')}</div></aside></div>
+ <div class="zp-badges">${showPos(i)}</div><div class="zp-actions">${pLink(i,'查看'+title(i)+' ↗')}${tabSwitch('day')}${tabSwitch('year')}</div></aside></div>
  ${tag('农历月干 · '+stems[month.gan],month.name+'四化')}${transform(h,'流月')}`
  }
  function hua(){
  const transit=ps.map(o=>[o,allH.flatMap(([k,list])=>list.filter(h=>h.i===o.i).map(h=>({...h,k})))]).filter(([o,list])=>list.length>=2&&new Set(list.map(h=>h.k)).size>=2)
- return tag('天干与星曜 · '+yr,'三层四化，哪里重复出现')+
+ return `<div class="zp-actions">${btn('route:'+n,'逐宫查飞入、飞出与自化 ↗')}${tabSwitch('layers')}</div>`+tag('天干与星曜 · '+yr,'三层四化，哪里重复出现')+
  `<p>禄看资源，权看决定权，科看被认可的部分，忌看最难放下的事。不同层次落入同宫时，先看是否在重复同一主题。不同星曜也可能把机会和牵挂带到同一处。</p>
  ${transit.length?transit.map(([o,list])=>box(o.name+' · '+list.map(h=>h.k+h.star+'化'+h.h).join(' / '),[...new Set(list.map(h=>themes[o.id][h.j]))].join('，同时也要留意')+'。'+lookup(o.i).cue)).join(''):'<p>当前三层未见跨层重叠的宫位。</p>'}
  ${allH.map(([name,list],j)=>list.length?tag(['出生年天干','大限所在宫干','流年天干'][j]+' · '+stems[[z.g,D?.gan,y.gan][j]],name+'四化')+transform(list,name):'').join('')}
@@ -224,15 +254,17 @@ function render(birth,today){
  <small>本机导入的专批只供你在当前浏览器阅读。文中使用条件判断，适合与实际经历核对。</small>
  </aside></div>`
  }
- const body={natal,major,year,month:monthly,hua,special}[st.tab]()
+ const body={natal,major,year,month:monthly,hua,special,layers:deep.layers,day:deep.days,trace:deep.trace}[st.tab]()
  const method=`<details class="zp-rule"><summary>排盘口径与历法依据</summary>
  <p>${gz(z.by)}年 · 农历起盘月序 ${z.month} · 第 ${z.day} 日 · ${branches[z.hour]}时。北京时间零点换日。农历闰月出生按下一月安命身。二十年校历段采用香港天文台 2021 至 2040 农历年的公历对照表，其余采用浏览器中国历，远年或交界处可能有一日误差。</p>
  <p>本盘为${z.ju}，从命宫起虚岁 ${z.begin}。阳男阴女顺排，阴男阳女逆排。此盘大限${z.dir===1?'顺':'逆'}排，每十年一宫。小限按生年支三合局，虚岁一岁起于${branches[z.first]}，男顺女逆，逐岁一宫。用流年太岁地支定流年命宫。正月初一换岁，和首页公历年度不同。</p>
  <p>斗君从太岁宫起正月，逆数到出生月，再由子时顺数到生时。其余流月顺数，闰月复用原月。月干按五虎遁，从寅月排起。命宫、身宫、十四主星与十六颗辅曜、三方四正及四化合参。空宫只借对宫主星，不搬动辅曜和四化。</p>
- <p>图中地支宫位固定。限、小、年、月标示各层命宫的位置，按钮上的禄权科忌按流年标示。逐月落宫与十年内的阶段分段只提供观察窗口，不能据此断定具体事件或发生概率。</p></details>`
+ <p>流日以流月命宫为初一，一日顺行一宫。流时从流日命宫起子时，每个时辰顺行一宫。日干取当天干支，时干按五鼠遁，均按北京时间零点换日。子时仅合看所选日期的 00–01 时、23–24 时。</p>
+ <p>宫干飞化取本命十二宫各自的天干起四化，星曜在该宫内则标为自化。追踪路径按同一种化星接续，遇到已经出现的宫位停止。它描绘宫位关联，不代表事件发生的先后顺序。</p>
+ <p>图中地支宫位固定。限、小、年、月、日标示各层命宫的位置，主盘的禄权科忌按流年标示，六层叠盘按所选层标示。逐月落宫与十年内的阶段分段只提供观察窗口，不能据此断定具体事件或发生概率。</p></details>`
  return `<div class="zp">${intro}${navigation}<div id="zreading" tabindex="-1">${body}</div>
  <div class="zp-end">${btn('all','↑ 回到命盘')}<button data-do="print">打印当前解读</button></div>${method}
  <small class="zp-help">传统术数的象征性推演，供娱乐和个人复盘。健康、收入、婚育及职业变化请以实际信息为准。</small></div>`
 }
-globalThis.ZDesk={act,render,follow,reset}
+globalThis.ZDesk={act,render,follow,reset,date:()=>st.date}
 })()

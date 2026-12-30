@@ -1,0 +1,57 @@
+/* 印度盘 · 玫色纸面 */
+.jp .zp-top>div{min-width:0}
+.jp .jp-grid{width:100%;max-width:100%}
+.jp .jp-div{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+.jp .jp-div button{padding:10px 2px;font-size:.91rem;line-height:1.45}
+.jp .jd-pairs{grid-template-columns:repeat(8,minmax(0,1fr))}
+.jp .jd-choose,.jp .jd-delta,.jp .jd-chain{display:flex;flex-wrap:wrap;gap:6px}
+.jp .jd-delta button,.jp .jd-choose button{flex:auto;padding:8px 5px}
+.jp .jd-chain{align-items:center;margin:14px 0 22px}
+.jp .jd-chain button{padding:11px 12px;color:var(--red);background:var(--also);font:1.13rem var(--serif)}
+.jp .jd-chain i{color:var(--gold);font-style:normal}
+.jp .jd-chain button:first-child,.jp .jd-chain button:first-child small{color:#fff7ee;background:var(--red)}
+.jp :is(.jd-chain,.jd-chart,.jd-rules,.jd-pada,.jd-starmap) small{display:block;line-height:1.55;font-size:.81rem;margin-top:3px}
+.jp .jd-chart>div{display:grid;grid-template-columns:1fr 2fr 2fr;text-align:center;align-items:center;border-bottom:var(--stroke)}
+.jp .jd-chart>div:first-child{background:var(--red);color:var(--paper2);padding:12px 0;font:1.02rem var(--serif)}
+.jp .jd-chart button{padding:11px 2px;line-height:1.5}
+.jp .jd-chart strong,.jp :is(.jd-rules,.jd-shifts) em{color:var(--red);font-style:normal}
+.jp .jd-chart .jd-same,.jp :is(.jd-shifts,.jd-rules) button[aria-pressed=true]{background:#ead1c970}
+.jp :is(.jd-rules,.jd-shifts){border-top:var(--stroke);margin:14px 0}
+.jp :is(.jd-rules,.jd-shifts) button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:10px 7px;border-bottom:var(--stroke);line-height:1.65}
+.jp .jd-shifts button b{color:var(--red);flex-shrink:0}
+.jp :is(.jd-chart,.jd-shifts,.jd-rules,.jd-chain) button:hover{box-shadow:inset 0 0 0 1px var(--red)}
+.jp .jd-starmap,.jp .jd-pada{display:grid;gap:5px;grid-template-columns:repeat(9,minmax(0,1fr));margin:18px 0}
+.jp .jd-pada{grid-template-columns:repeat(4,minmax(0,1fr))}
+.jp :is(.jd-pada,.jd-starmap) button{border:var(--stroke);padding:11px 1px;background:var(--paper2);font:1.05rem var(--serif);line-height:1.5}
+.jp :is(.jd-pada,.jd-starmap) button:hover{border-color:var(--red)}
+.jp :is(.jd-pada,.jd-starmap) button[aria-pressed=true],.jp :is(.jd-pada,.jd-starmap) button[aria-pressed=true] small{color:white;background:var(--red)}
+.jp #jreverse{margin:34px 0}
+.jp #jreverse,.jp #jsense,.jp #jchanges{scroll-margin-top:75px}
+@media(max-width:1080px){
+ .jp .jp-div{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .jp .jd-pairs{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .jp .zp-tabs button{font-size:1rem;padding-inline:4px}
+}
+@media(max-width:840px){
+ .jp .jp-grid{max-width:590px}
+ .jp .zp-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .jp .zp-tabs button{padding:11px 2px;font-size:.94rem}
+ .jp :is(#jread,#jtime,#jreverse,#jsense,#jchanges){scroll-margin-top:140px}
+}
+@media(max-width:610px){
+ .jp .jp-div button{font-size:.85rem;padding:7px 1px}
+ .jp .jd-chart button,.jp .jd-chart>div:first-child{font-size:.92rem}
+ .jp :is(.jd-chain,.jd-chart,.jd-rules,.jd-pada,.jd-starmap) small{font-size:.75rem}
+ .jp .jd-delta button,.jp .jd-choose button{flex:1 0 17%;font-size:.86rem;padding-inline:2px}
+ .jp .jd-starmap{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .jp .jd-pairs button,.jp .zp-tabs button{font-size:.83rem;min-width:0;letter-spacing:0}
+ .jp .jd-pairs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .jp .zp-tabs:has(>button:nth-child(9)){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .jp .jd-chain button{padding:7px;font-size:1rem}
+ .jp .jd-starmap button{font-size:.92rem}
+ .jp .jp-grid button span{line-height:1.3}
+}
+@media print{
+ .jp .jp-div,.jp .jd-choose,.jp .jd-delta{display:none}
+ .jp .jd-chart>div,.jp .jd-rules button{break-inside:avoid}
+}

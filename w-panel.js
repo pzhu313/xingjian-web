@@ -1,7 +1,7 @@
 (()=>{
 
 'use strict'
-const tags={houses:'十二宫',points:'十星四轴',natal:'本命相位',transit:'行运',progress:'次限',year:'年限返照',life:'九项详解',private:'个人专批'}
+const tags={houses:'十二宫',points:'十星四轴',natal:'本命相位',matrix:'相位矩阵',pattern:'格局与定位',transit:'行运',search:'行运日历',progress:'次限',year:'年限返照',life:'九项详解',private:'个人专批'}
 const topics=['综合','事业','工作','跳槽','财富','深造','爱情','婚姻','子女','观察与改判']
 const names='白羊 金牛 双子 巨蟹 狮子 处女 天秤 天蝎 射手 摩羯 水瓶 双鱼'.split(' ').map(s=>s+'座')
 const styles=[
@@ -71,9 +71,11 @@ const para=(title,body)=>`<div class="zp-para"><h4>${title}</h4><p>${body}</p></
 const body=(text,side)=>`<div class="zp-body"><div>${text}</div><aside>${side}</aside></div>`
 const box=(title,text)=>`<div class="zp-inset"><h4>${title}</h4><p>${text}</p></div>`
 const pills=html=>`<div class="zp-pills">${html}</div>`
-const state=()=>({tab:'houses',h:1,p:0,d:'',yy:'',topic:0,filter:''})
+const state=()=>({deep:WDeep.init(),tab:'houses',h:1,p:0,d:'',yy:'',topic:0,filter:''})
 let s=state()
 function act(raw){
+ const dest=WDeep.act(s,String(raw))
+ if(dest)return dest
  const [key,val]=String(raw).split(':'),n=Number(val)
  if(key==='tab'&&Object.hasOwn(tags,val)){s.tab=val;s.filter=''}
  if(key==='house'&&houses[n-1]){s.tab='houses';s.h=n}
@@ -84,16 +86,17 @@ function act(raw){
  if(key==='top')return 'wtop'
  if(key==='date'||key==='step'||key==='today'){
   let next=key==='today'?s.today:key==='step'&&[-30,-1,1,30].includes(n)?ymd(Date.parse(s.view)+day*n):val
-  if(valid(next)&&next>=s.min&&next<='2099-12-31'){s.d=key==='today'?'':next;s.warn=''}
+  if(valid(next)&&next>=(s.min||'1901-01-01')&&next<='2099-12-31'){s.d=key==='today'?'':next;s.warn=''}
   else s.warn='请在出生日期至 2099 年底之间选择一个有效日期。'
  }
  return 'wread'
 }
 function render(birth,today){
  const min=birth.date,view=s.d&&s.d>=min?s.d:today>=min?today:min
+ if(s.d&&s.d<min)s.d=''
  s.min=min;s.view=view;s.today=today
- const chartKey=[birth.date,birth.time,birth.lon,birth.lat,view].join('|')
- if(chartKey!==s.key){s.chart=WTime.chart(birth,view);s.key=chartKey}
+ const chartKey=[birth.date,birth.time,birth.lon,birth.lat,view,...Object.values(s.deep.limits)].join('|')
+ if(chartKey!==s.key){s.chart=WTime.chart(birth,view,s.deep.limits);s.key=chartKey}
  const {natal,transit,progress,solar,profHouse,year,solarDate}=s.chart
  const ps=natal.planets,hh=natal.houses,index=n=>ps.findIndex(p=>p.name===n),pt=n=>ps[index(n)],pi=n=>points[index(n)]
  const years=Object.keys(birth.western||{}).filter(y=>/^\d{4}$/.test(y)&&Array.isArray(birth.western[y])&&birth.western[y].length===11).sort()
@@ -116,14 +119,14 @@ function render(birth,today){
   const text=a.a===a.b?`${a.a}再度触及本命的同一颗星，适合重看「${x[1]}」。`:`${x[0]}与${y[0]}同时受到关注。`
   const scene=mode==='natal'?`${where(p.house)}的「${houses[p.house-1][0]}」${p.house===r.house?'也是这组相位共同的舞台。':'与'+where(r.house)+'的「'+houses[r.house-1][0]+'」互有关联。'}试着对照「${x[1]}」和「${y[1]}」两个问题。`:
   `${mode==='progress'?'内在关注可能开始转向':'先观察'}${where(p.house)}的${houses[p.house-1][0]}。${x[3]}，可能牵动你对${where(r.house)}「${houses[r.house-1][0]}」的判断。${x[4]}。`
-  return `<article><small>${mode==='natal'?'本命':mode==='year'?'返照':tags[mode]} · ${exact}</small><h4>${a.a} ${a.type} ${mode==='natal'?'':'本命'}${a.b}　<span>${tone[0]}</span></h4><p>${text}${scene}${tone[1]}</p><div class="zp-actions">${btn('point:'+index(a.a),a.a+'本命 ›')}${btn('house:'+r.house,where(r.house)+' ›')}</div></article>`
+  return `<article><small>${mode==='natal'?'本命':mode==='year'?'返照':tags[mode]} · ${exact}</small><h4>${a.a} ${a.type} ${mode==='natal'?'':'本命'}${a.b}　<span>${tone[0]}</span></h4><p>${text}${scene}${tone[1]}</p><div class="zp-actions">${btn('point:'+index(a.a),a.a+'本命 ›')}${btn('house:'+r.house,where(r.house)+' ›')}${mode==='transit'?btn('wd-scan:'+index(a.a)+':'+index(a.b)+':'+a.angle,'查时间窗口 ›'):''}</div></article>`
  }
  function hits(list,mode){return `<div class="wp-hits">${list.length?list.map(a=>hit(a,mode)).join(''):'<p>当前范围没有符合条件的主要相位。仍可参考落宫和宫主星，未成相不代表这一领域不会有变化。</p>'}</div>`}
  const aspectsFor=n=>natal.aspects.filter(a=>n.includes(a.a)||n.includes(a.b))
  function active(h){
   const focus=[...h.occupants,h.lord],a=transit.aspects.find(a=>focus.includes(a.b))
   const moving=transit.planets.filter(p=>p.house===h.num)
-  return `<h4>${view} · 动态对照</h4><p>${moving.length?'正经过本宫的有'+moving.map(p=>p.name).join('、'):'此刻暂无行星经过本宫'}。${a?`行运${a.a}${a.type}本命${a.b}，相差 ${a.orb.toFixed(2)}°，${a.state||'以所选日期为准'}。${pi(a.a)[4]}。`:'此时本宫成员与宫主星没有三度内的主要行运相位。'}</p>`+btn('tab:transit','看行运 ›')
+  return `<h4>${view} · 动态对照</h4><p>${moving.length?'正经过本宫的有'+moving.map(p=>p.name).join('、'):'此刻暂无行星经过本宫'}。${a?`行运${a.a}${a.type}本命${a.b}，相差 ${a.orb.toFixed(2)}°，${a.state||'以所选日期为准'}。${pi(a.a)[4]}。`:'此时本宫成员与宫主星没有进入所设容许度的主要行运相位。'}</p>`+btn('tab:transit','看行运 ›')
  }
  function housePage(){
   const h=hh[s.h-1],d=houses[h.num-1],opp=hh[(h.num+5)%12],l=pt(h.lord),occ=h.occupants.map(pt),main=occ.filter(p=>index(p.name)<10)
@@ -153,8 +156,8 @@ function render(birth,today){
   solarMode?`本轮起于 ${solarDate}。取本命整宫作底图，观察太阳回到本命黄经那一刻的星体。太阳与本命太阳的合相由算法决定，不单独当成预测。`:
   `行运太阳走过${sign(m)}的${where(m.house)}，把${houses[m.house-1][0]}带到眼前。月亮变化快，只代表正午附近的切面。需要判断长期动向时，优先对照木星、土星及三颗外行星与本命日月、四轴的联系。`
   const yH=hh[profHouse-1],yd=houses[profHouse-1],yr=pt(yH.lord)
-  const annual=solarMode?body(tag('ANNUAL PROFECTION · '+year,`年限法激活${where(profHouse)} · ${yd[0]}`)+para(`年度主星 · ${yr.name}`,ruler(yH))+para('这一年怎样辨认变化',`${yd[3]}返照时的${m.name}在${sign(m)}、${where(m.house)}，还可结合「${houses[m.house-1][0]}」观察。${pi(m.name)[4]}。`)+(q?box('量化研究',yd[4]):''),sideLord(yH)+`<h4>本轮太阳回归</h4><p>${solarDate} 起。出生首轮为第一宫，此后每轮推一宫，十二宫循环。本页在回归日统一切换。</p>`+hLink(profHouse)):''
-  return (nat?'':control)+annual+tag(`${label} · ${nat?'5':mode==='transit'?'3':'2'}° 以内`,nat?'十星与四轴的联系':mode==='progress'?'次限推运 · 内在节奏':solarMode?'太阳返照 · 年度叠盘':'行运 · 所选日正午')+`<p>${intro}</p>`+
+  const annual=solarMode?body(tag('ANNUAL PROFECTION · '+year,`年限法激活${where(profHouse)} · ${yd[0]}`)+para(`年度主星 · ${yr.name}`,ruler(yH))+para('这一年怎样辨认变化',`${yd[3]}返照时的${m.name}在${sign(m)}、${where(m.house)}，还可结合「${houses[m.house-1][0]}」观察。${pi(m.name)[4]}。`)+(q?box('量化研究',yd[4]):''),sideLord(yH)+`<h4>本轮太阳回归</h4><p>约 ${WDeep.clock(solar.at)}（北京时间）。出生首轮为第一宫，此后每轮推一宫，十二宫循环。本页在回归日统一切换。</p>`+hLink(profHouse)):''
+  return (nat?'':control)+(mode==='transit'&&s.deep.back?'<div class="zp-actions">'+btn('wd-back','‹ 回到上次日历查询')+'</div>':'')+annual+tag(`${label} · ${v.limit}° 以内`,nat?'十星与四轴的联系':mode==='progress'?'次限推运 · 内在节奏':solarMode?'太阳返照 · 年度叠盘':'行运 · 所选日正午')+`<p>${intro}</p>`+
   `<div class="wp-map wp-pos">${v.planets.map((p,i)=>btn('filter:'+p.name,`<b>${p.name} · ${where(p.house)}</b><small>${pos(p)}</small>`,s.filter===p.name)).join('')}</div>`+
   pills(btn('filter:','全部相位 · '+v.aspects.length,!s.filter)+(s.filter?btn('point:'+index(s.filter),'查看'+esc(s.filter)+'本命 ›'):'')+(s.filter?`<span>${esc(s.filter)}相关 · ${list.length} 组</span>`:''))+
   (mode==='transit'||mode==='progress'?`<p class="zp-help">入相表示正在接近精确角度，出相表示正在离开。近精确表示与理论角度相差不到 0.02°。星历为近似值，尤其是逆行转向附近，请对照相邻日期。</p>`:'')+hits(list,mode)
@@ -189,19 +192,20 @@ function render(birth,today){
  }
 
 
- const key=pt(hh[0].lord),top=`<div class="zp-top"><div>${WTime.dial(natal)}<p class="zp-key">本命轮盘　·　蓝线为六合与拱相，朱线为刑相与对冲</p></div>
- <div class="zp-side"><div class="caps">NATAL CHART　／　热带黄道 · 整宫制</div>
+ const deep=WDeep.render({s,view,ps,hh,object,pos,points,houses,btn,tag,para,pills,control,hit,tone:aspects})
+ const key=pt(hh[0].lord),summary=`<div class="caps">NATAL CHART　／　热带黄道 · 整宫制</div>
  <h3>${sign(ps[10])}上升 · ${key.name}守护</h3>
  <p>太阳在${sign(ps[0])}，${styles[ps[0].sign][0]}。月亮在${sign(ps[1])}，更习惯${styles[ps[1].sign][1]}。上升的守护星${key.name}落在${where(key.house)}，读盘可先从「${houses[key.house-1][0]}」看起。</p>
  <div class="zp-rows">${[10,0,1,11].map(i=>btn('point:'+i,`<span><b>${ps[i].name}</b> ${where(ps[i].house)}</span><span>${pos(ps[i])}</span><i>›</i>`)).join('')}</div>
- <div class="zp-actions">${btn('house:'+key.house,'命主星落宫 ›')}${btn('tab:life','九项详解 ›')}${years.length?btn('tab:private','个人专批 ›'):btn('tab:year','年限与返照 ›')}</div></div></div>`
- const select=({houses:housePage,points:pointPage,life:lifePage,private:privatePage})[s.tab]
+ <div class="zp-actions">${btn('house:'+key.house,'命主星落宫 ›')}${btn('tab:life','九项详解 ›')}${years.length?btn('tab:private','个人专批 ›'):btn('tab:year','年限与返照 ›')}</div>`
+ const top=`<div class="zp-top"><div>${deep.wheel()}</div><div class="zp-side">${deep.watch()||summary}</div></div>`
+ const select=({houses:housePage,points:pointPage,life:lifePage,private:privatePage,matrix:deep.matrix,pattern:deep.pattern,search:deep.search})[s.tab]
  const main=select?select():layerPage(s.tab)
  return `<div class="wp zp" id="wtop" tabindex="-1">${top}<div class="zp-tabs">${tabs.map(([key,label])=>btn('tab:'+key,label,key===s.tab)).join('')}</div>
  <section id="wread" tabindex="-1">${main}</section>
- <details class="zp-rule"><summary>如何看本命与推运</summary><p>采用热带黄道、整宫制和传统守护星。上升所在星座为第一宫。十星参与相位，四轴只与星体成相。选本命相位偏差 5° 以内，行运 3° 以内，次限、太阳返照各 2° 以内。次限采用一天对应一年。年度按太阳回到本命黄经的日期切换，以本命宫位叠读，不重定位。日期与星位为近似值。</p><p>九项详解以对应宫主星、本宫星体和主题参考点为线索，行运优先显示较慢行星，次限取最接近精确的相位。推断用于文化体验与自我观察，不作为婚育、医疗、投资或职业决定的依据。</p></details>
+ <details class="zp-rule"><summary>如何看本命与推运</summary><p>采用热带黄道、整宫制和传统守护星。上升所在星座为第一宫。十星参与相位，四轴只与星体成相。主要相位默认容许度为本命 5°、行运 3°、次限和太阳返照各 2°。在相位矩阵中单独调整各层容许度，轮盘与相关解读会同步变化。三盘合参保留默认设置。次限采用一天对应一年。年度按太阳回到本命黄经的日期切换，以本命宫位叠读，不重定位。日期与星位为近似值。</p><p>九项详解以对应宫主星、本宫星体和主题参考点为线索，行运优先显示较慢行星，次限取最接近精确的相位。推断用于文化体验与自我观察，不作为婚育、医疗、投资或职业决定的依据。</p></details>
  <div class="zp-end">${btn('top','↑ 回到星盘')}${btn('tab:houses','十二宫')}${btn('tab:transit','查看行运')}</div></div>`
 
 }
-globalThis.WDesk={render,act,reset(){s=state()}}
+globalThis.WDesk={render,act,date(){return s.d||s.today||s.view||''},reset(){s=state()}}
 })()

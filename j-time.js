@@ -1,5 +1,5 @@
 /* 恒星黄道整宫盘。输入沿用 Sky.calc 的北京时间、东经和北纬约定。
- * D9 / D10 采用帕拉沙拉分盘法，分盘宿足按映射后的黄经读数。
+ * 分盘按《Brihat Parashara Hora Shastra》第 6、7 章，段内度数等比展开。
  * 月交点用 Meeus 均升交点公式，交点不判庙旺，不计算其照宫。
  * Vimshottari 年长 365.25 天，沿用 Sky 的近似月亮黄经及 Lahiri 岁差。
  */
@@ -14,6 +14,7 @@
   const look=[[7],[7],[4,7,8],[7],[5,7,9],[7],[3,7,10],[],[]]
   const wheel=[8,5,0,1,2,7,4,6,3]
   const years=[7,20,6,10,7,18,16,19,17]
+  const divisions=Object.freeze([1,9,10,2,3,4,7,12,24])
   const wrap=x=>x-360*Math.floor(x/360)
   const sign=x=>Math.floor(x/30)
   const iso=ms=>new Date(Math.floor(ms/day)*day).toISOString().slice(0,10)
@@ -31,11 +32,22 @@
   }
   function project(x,division){
     if(division===1)return x
-    // 九分盘的起宫序列为白羊、摩羯、天秤、巨蟹，等价于黄经乘九取模。
-    if(division===9)return wrap(9*x)
-    // 十分盘：奇数星座从自身起，偶数星座从第九座起，均顺数。
-    const s=sign(x),offset=s%2===0?0:8
-    return wrap((s+offset)*30+(x-s*30)*10)
+    // s 从 0 起，白羊为黄道奇数座。先定位等分段，再把段内位置展开为 30°。
+    const s=sign(x),odd=s%2===0
+    const step=x*division-s*division*30,k=Math.floor(step/30)
+    let dest
+    switch(division){
+      case 2:dest=odd?4-k:3+k;break
+      case 3:dest=s+4*k;break
+      case 4:dest=s+3*k;break
+      case 7:dest=s+(odd?0:6)+k;break
+      case 9:return wrap(9*x)
+      case 10:dest=s+(odd?0:8)+k;break
+      case 12:dest=s+k;break
+      case 24:dest=(odd?4:3)+k;break
+      default:throw new RangeError('不支持的分盘')
+    }
+    return wrap(dest*30+(step-k*30))
   }
   function strength(k,s){
     if(k>6)return '月交点'
@@ -61,7 +73,7 @@
       const aspected=planets.filter(p=>p.aspects.includes(num)).map(p=>p.name)
       return {num,sign:s,lord:names[rulers[s]],occupants,aspected}
     })
-    return {asc,ascLon,planets,houses}
+    return {division,asc,ascLon,planets,houses}
   }
   // 每一级都从本级主星起，按九星年数比例切分。只在最终显示时截成民用日，
   // 不把已截日的起止日期再用于下一层计算，以免递归累积舍入误差。
@@ -93,12 +105,47 @@
   }
   function chart(birth){
     const data=skyAt(birth,birth.date,birth.time)
-    return {charts:[1,9,10].map(n=>divisionChart(data,n)),mansions,ay:data.ay,major:dasha(data)}
+    return {charts:divisions.map(n=>divisionChart(data,n)),mansions,ay:data.ay,major:dasha(data)}
+  }
+  // 比较记录时刻前后每个整分钟。逐分钟计算，以免只比较两端而漏掉中途换座。
+  function sensitivity(birth,minutes){
+    const t=Date.parse(birth.date+'T'+birth.time+':00Z')
+    const rows=divisions.map(()=>[])
+    for(let delta=-minutes;delta<=minutes;delta++){
+      const civil=new Date(t+delta*60000).toISOString()
+      const data=skyAt(birth,civil.slice(0,10),civil.slice(11,16))
+      divisions.forEach((v,i)=>{
+        const s=sign(project(data.ascLon,v)),prev=rows[i].at(-1)
+        if(!prev||prev.sign!==s)rows[i].push({delta,sign:s})
+      })
+    }
+    return rows
   }
   function transit(birth,dateISO){
     const natal=skyAt(birth,birth.date,birth.time)
     const now=skyAt(birth,dateISO,'12:00')
     return positions(now.points,1,sign(natal.ascLon))
   }
-  globalThis.JTime=Object.freeze({chart,transit})
+  // Compare successive noons. A result labels the first noon in the changed
+  // state, not the instant of ingress. Backward search uses that same label.
+  function changes(birth,dateISO,k,dir,limit){
+    const start=Date.parse(dateISO)
+    const lon=i=>skyAt(birth,iso(start+i*day),'12:00').points[k]
+    const speed=(a,b)=>wrap(b-a+180)-180
+    const delta=speed(lon(-1),lon(1))/2,results=[]
+    const mansion=x=>mansions[Math.floor(x*27/360)]
+    const distance=Math.min(365,Math.floor(Math.abs(Date.parse(limit)-start)/day))
+    let last=lon(dir<0?-1:0)
+    for(let i=1;i<=distance&&results.length<6;i++){
+      const next=lon(dir<0?-i-1:i)
+      const [a,b]=dir<0?[next,last]:[last,next]
+      const change=[]
+      if(sign(a)!==sign(b))change.push(Sky.sign(a)+' → '+Sky.sign(b))
+      if(mansion(a)!==mansion(b))change.push(mansion(a)+' → '+mansion(b))
+      if(change.length)results.push({date:iso(start+dir*i*day),change,lon:b})
+      last=next
+    }
+    return {delta,results,distance}
+  }
+  globalThis.JTime=Object.freeze({chart,transit,divisions,project,sensitivity,changes})
 })()
