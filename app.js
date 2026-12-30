@@ -38,7 +38,7 @@ function toast(t){
  toastTimer=setTimeout(()=>$('#toast').className='',2900)
 }
 
-const pageBuild='2026.12.30.1'
+const pageBuild='2026.12.30.2'
 const prefixKey='xingjian-web-'
 let prefs={order:Cycle.list,notice:'',revision:0,theme:'ivory'}
 let editNotice='',checking=false
@@ -60,7 +60,7 @@ function safeReports(v){
 function readExtras(v){
  const reports=safeReports(v),jyotish=safeReports({reports:v.jyotish})
  const synthesis=Object.fromEntries(Object.entries(v.synthesis||{}).slice(0,130).filter(([k,t])=>/^\d{4}$/.test(k)&&typeof t==='string'&&t.length<=900))
- return {synthesis,jyotish,bazi:safeReports({reports:v.bazi}),western:safeReports({reports:v.western}),sex:v.sex==='M'?'M':'F',city:typeof v.city==='string'?v.city.slice(0,24):'',role:v.role==='quant'?'quant':'normal',reports}
+ return {life:Years.verify(v.life)?v.life:null,synthesis,jyotish,bazi:safeReports({reports:v.bazi}),western:safeReports({reports:v.western}),sex:v.sex==='M'?'M':'F',city:typeof v.city==='string'?v.city.slice(0,24):'',role:v.role==='quant'?'quant':'normal',reports}
 }
 function fillBirth(v){
  const f=$('#profileform')
@@ -71,6 +71,28 @@ function fillBirth(v){
  $('#importstatus').textContent='档案已读入。'+(Object.keys(file.reports).length?'含 '+[file.reports,file.jyotish,file.bazi,file.western].reduce((n,r)=>n+Object.keys(r).length,0)+' 份个人专批。':'')+'请核对资料后保存。'
 }
 document.addEventListener('change',async e=>{
+ if(e.target.id==='yr-file'&&active==='years'&&birth){
+   const file=e.target.files?.[0],person=birth
+   if(!file)return
+   try{
+     if(file.size>3000000)throw Error('文件过大，请选择三十年专篇 HTML。')
+     const book=Years.parse(await file.text(),person)
+     if(person!==birth||active!=='years')return
+     const next={...person,life:book}
+     let saved=false
+     if(!preview)try{
+       const key=prefixKey+'profile'
+       const storage=sessionStorage.getItem(key)?sessionStorage:localStorage
+       const stored=JSON.parse(storage.getItem(key)||'null')
+       if(stored&&['date','time','place','lon','lat','city','role','sex'].every(k=>stored[k]===person[k])){
+         storage.setItem(key,JSON.stringify({...stored,life:book}));saved=true
+       }
+     }catch{}
+     birth=next;Years.reset();render();toast(saved?'三十篇年度专篇已加入当前档案':'专篇已打开，仅在本页生效')
+   }catch(err){toast(err instanceof SyntaxError?'无法读取专篇，请使用原始 HTML 文件。':err.message)}
+   e.target.value=''
+   return
+ }
  if(e.target.id!=='birthfile')return
  const file=e.target.files?.[0];if(!file)return
  try{
@@ -94,13 +116,13 @@ document.addEventListener('change',async e=>{
 })
 function enterDemo(){
  birth={date:'2000-01-01',time:'12:00',lon:120,lat:30,place:'示例地点',sex:'F',role:'normal',city:''}
- Atlas.reset();ZDesk.reset();JDesk.reset();WDesk.reset();BDesk.reset();cache.clear();preview=true;journal=[];modal.close();render(true)
+ Years.reset();Atlas.reset();ZDesk.reset();JDesk.reset();WDesk.reset();BDesk.reset();cache.clear();preview=true;journal=[];modal.close();render(true)
 }
 function startView(){
- if(desks[active]||active==='atlas'){
-   const name=tool[active]?.[1]||'三盘合参'
-   const intro=active==='atlas'?'选择生活主题，对照同一天的三张命盘。<br>也可以固定一天，比较两天的变化。':tool[active][3]+'。<br>用出生资料排盘，或先用示例体验。'
-   return `<section class="hero"><div class="orbit"></div><div class="copy"><div class="caps">${icon('star',21)} 星笺 <i></i> <span>${tool[active]?.[2]||'DAILY COMPARISON'}</span></div><h1>${name}</h1><p>${intro}</p><div class="row">${button('profile','打开个人档案','primary')}${button('demo','浏览示例','sub')}</div><div class="meta">${icon('moon',18)} 仅在浏览器内排盘</div></div></section>`
+ if(desks[active]||active==='atlas'||active==='years'){
+   const name=tool[active]?.[1]||(active==='years'?'人生三十年':'三盘合参')
+   const intro=active==='years'?'2027—2056 年的年度大事与逐月线索。<br>打开档案排盘，再导入个人专篇。':active==='atlas'?'选择生活主题，对照同一天的三张命盘。<br>也可以固定一天，比较两天的变化。':tool[active][3]+'。<br>用出生资料排盘，或先用示例体验。'
+   return `<section class="hero"><div class="orbit"></div><div class="copy"><div class="caps">${icon('star',21)} 星笺 <i></i> <span>${tool[active]?.[2]||(active==='years'?'2027 — 2056':'DAILY COMPARISON')}</span></div><h1>${name}</h1><p>${intro}</p><div class="row">${button('profile','打开个人档案','primary')}${button('demo','浏览示例','sub')}</div><div class="meta">${icon('moon',18)} 仅在浏览器内排盘</div></div></section>`
  }
  return `<section class="hero"><div class="orbit"></div><div class="copy"><div class="caps">${icon('star',21)} 星笺 <i></i> <span>ALMANAC</span></div><h1>个人星历</h1><p>从今天的星象，读到一年的四季。<br>打开你的命盘，看看每一天的九个生活主题。</p><div class="row">${button('profile','打开个人档案','primary')}${button('demo','浏览示例','sub')}</div><div class="meta">${icon('moon',18)} 仅在浏览器内排盘</div></div></section>${portals()}`
 }
@@ -151,9 +173,9 @@ const tool={
 const groups=[['ziwei','bazi','lot','yi'],['west','tarot','moon','card'],['india','lodges','egypt','rune']]
 const artworkKeys=['east','westhall','world']
 function head(page){
- const here=page==='home'?0:page==='journal'?3:page==='charts'||['ziwei','bazi','west','india','lodges','atlas'].includes(page)?2:1
+ const here=page==='home'?0:page==='years'?3:page==='journal'?4:page==='charts'||['ziwei','bazi','west','india','lodges','atlas'].includes(page)?2:1
  $('#top').innerHTML=`<a class="brand" href="#home"><img src="star.svg" alt="" width="42" height="42">星笺</a>
- <nav>${['星历看板','万神殿','我的命盘','我的手记'].map((t,i)=>`<a href="#${['home','halls','charts','journal'][i]}" ${i===here?'aria-current="page"':''}>${t}</a>`).join('')}</nav>
+ <nav>${['星历看板','万神殿','我的命盘','人生三十年','我的手记'].map((t,i)=>`<a href="#${['home','halls','charts','years','journal'][i]}" ${i===here?'aria-current="page"':''}>${t}</a>`).join('')}</nav>
  <button class="profile" data-do="profile" aria-label="个人档案">${icon('profile',20)}<span>个人档案</span></button>`
 }
 function portals(){
@@ -202,7 +224,7 @@ function catalogue(page){
  if(charts){
  return `<div class="pageTitle">${section('BIRTH CHARTS','我的命盘')}${button('profile',icon('profile')+'核对出生资料','sub')}</div>
  <div class="stripe">${['太阳','月亮','上升','日主','本命月宿'].map((t,i)=>`<div><small>${t}</small><h3>${[Sky.sign(natal.sun),Sky.sign(natal.moon),Sky.sign(natal.asc),natal.pillars[2][0],natal.star][i]}</h3></div>`).join('')}</div>
- <div class="ax-portal">${jump('atlas',icon('calendar',19)+'三盘合参　·　主题月历与双日对照 ↗')}${button('clockcheck','出生时间试算 ↗')}</div>
+ <div class="ax-portal">${jump('years','人生三十年　2027 — 2056 ↗')}${jump('atlas',icon('calendar',19)+'三盘合参　·　主题月历与双日对照 ↗')}${button('clockcheck','出生时间试算 ↗')}</div>
  <div class="chartlinks">${['ziwei','bazi','west','india','lodges'].map(k=>jump(k,etch({ziwei:0,bazi:2,west:3,india:6,lodges:7}[k])+`<div><h3>${tool[k][1]}</h3><p>${tool[k][3]}</p></div>`+icon('next'))).join('')}</div>`
  }
  const ix=idx<0?0:idx
@@ -315,14 +337,14 @@ function notes(){
 }
 function render(reset=false){
  const page=location.hash.slice(1)
- active=Object.hasOwn(tool,page)||['home','halls',...artworkKeys,'charts','journal','atlas'].includes(page)?page:'home'
+ active=Object.hasOwn(tool,page)||['home','halls',...artworkKeys,'charts','journal','atlas','years'].includes(page)?page:'home'
  if(page==='compare'){active='india';if(reset){JDesk.act('date:'+anchor);JDesk.act('tab:both')}}
  head(active)
  document.body.dataset.area=tool[active]?Math.floor(tool[active][0]/3):artworkKeys.indexOf(active)
  noticeBar()
  if(!birth){view.innerHTML=startView();return}
  natal=Sky.calc(birth.date,birth.time,birth.lon,birth.lat)
- view.innerHTML=active==='home'?home():active==='journal'?notes():(active==='atlas'||tool[active])?toolPage(active):catalogue(active)
+ view.innerHTML=active==='home'?home():active==='journal'?notes():active==='years'?Years.render(birth):(active==='atlas'||tool[active])?toolPage(active):catalogue(active)
  if(reset){if(targetSection){ZDesk.follow(targetSection);targetSection=''}else if(page==='compare')ZDesk.follow('jtabs');else scrollTo(0,0)}
 }
 function openDialog(title,body){
@@ -343,12 +365,12 @@ function profile(){
 }
 function saveProfile(v){
  const src=$('#profileform').reportSource||birth
- const matches=src&&['date','time','lon','lat','place','city','role','sex'].every(k=>src[k]===v[k]);const extra=readExtras(matches?src:{});for(const key of ['reports','jyotish','bazi','western','synthesis'])v[key]=extra[key]
+ const matches=src&&['date','time','lon','lat','place','city','role','sex'].every(k=>src[k]===v[k]);const extra=readExtras(matches?src:{});for(const key of ['reports','jyotish','bazi','western','synthesis','life'])v[key]=extra[key]
  if(!validatePerson(v)){toast('请检查出生日期、时间、地点和经纬度。');return}
  const keep=$('#profileform')?.elements.keep?.checked
  clearPerson()
  if(preview||!birth){const previous=get('journal',[]);journal=Array.isArray(previous)?previous:[]}
- Atlas.reset();ZDesk.reset();JDesk.reset();globalThis.WDesk?.reset();globalThis.BDesk?.reset();preview=false;birth=v;cache.clear();selection=0;currentOracle=null;modal.close();render(true)
+ Years.reset();Atlas.reset();ZDesk.reset();JDesk.reset();globalThis.WDesk?.reset();globalThis.BDesk?.reset();preview=false;birth=v;cache.clear();selection=0;currentOracle=null;modal.close();render(true)
  try{(keep?localStorage:sessionStorage).setItem(prefixKey+'profile',JSON.stringify(v));set('remember',!!keep);toast('已按当前资料排盘')}catch{toast('仅在本次打开时生效')}
 }
 function editor(note={},index=null){
@@ -382,6 +404,19 @@ document.addEventListener('click',ev=>{
  const {do:key,period,select}=el.dataset
  if(!birth&&el.matches('a')&&el.hash!=='#home'){ev.preventDefault();profile();return}
  if(el.matches('a')&&el.hash==='#india'&&!desks[active]&&active!=='atlas'){JDesk.act('tab:chart')}
+ if(el.dataset.yr&&active==='years'&&birth){
+    const value=el.dataset.yr
+    if(value==='note'){editor(Years.note());return}
+    if(value==='print'){window.print();return}
+    if(value.startsWith('atlas:')){
+      const d=Years.year()+'-'+pad(Number(value.slice(6)))+'-15'
+      openAt('atlas',d);location.hash='atlas';return
+    }
+    const id=Years.act(value)
+    render()
+    if(id==='yr-top')scrollTo(0,0);else ZDesk.follow(id)
+    return
+ }
  if(el.dataset.atlas&&active==='atlas'&&birth){atlasAction(el.dataset.atlas,el);return}
  if(el.hasAttribute('data-minute')){previewTime(+el.dataset.minute);return}
  if(el.matches('a')&&el.hash===location.hash){ev.preventDefault();route();return}
@@ -422,7 +457,7 @@ document.addEventListener('click',ev=>{
  case 'chartnote':editor(chartNote());break
  case 'charttxt':{const n=chartNote();saveText([n.title,n.context,'星笺 · 传统文化解读，仅供自我观察。'].join('\n\n'),'星笺-'+chartDate()+'-'+(tool[active]?.[1]||'三盘合参')+'.txt');modal.close();break}
  case 'chartprint':modal.close();window.print();break
- case 'forget':Atlas.reset();ZDesk.reset();JDesk.reset();globalThis.WDesk?.reset();globalThis.BDesk?.reset();clearPerson();set('remember',false);preview=false;birth=null;journal=[];natal=null;question='';pendingNote=null;currentOracle=null;reading=null;cache.clear();modal.close();modal.replaceChildren();location.hash='home';render(true);break
+ case 'forget':Years.reset();Atlas.reset();ZDesk.reset();JDesk.reset();globalThis.WDesk?.reset();globalThis.BDesk?.reset();clearPerson();set('remember',false);preview=false;birth=null;journal=[];natal=null;question='';pendingNote=null;currentOracle=null;reading=null;cache.clear();modal.close();modal.replaceChildren();location.hash='home';render(true);break
  case 'details':$('#insight').scrollIntoView();break
  case 'note':editor(pendingNote);break
  case 'write':editor();break
@@ -437,6 +472,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f))
  if(f.id==='profileform')saveProfile({date:v.date,time:v.time,place:v.place.trim(),lon:Number(v.lon),lat:Number(v.lat),role:v.role,sex:v.sex,city:v.city.trim()})
+ if(f.id==='yr-find'&&active==='years'){Years.search(v.term);render();ZDesk.follow('yr-view');return}
  if(f.id==='jump')go(v.date,e.submitter?.value||kind)
  if(f.id==='entry'){
  const n={...f.note,date:f.note.date||today,title:v.title.trim()||'无题',body:v.body.trim()}
